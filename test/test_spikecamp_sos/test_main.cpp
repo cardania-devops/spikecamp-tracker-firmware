@@ -405,7 +405,7 @@ void test_shadow_mode_never_sends(void)
     // Again, and a mash: still nothing sent.
     r.wait(6000);
     r.taps(12, 90, 150);
-    r.wait(6000);
+    r.wait(8000); // past the countdown and the 5 s of ignored taps after it
     r.taps(7, 300, 1500);
     r.wait(6000);
     TEST_ASSERT_EQUAL(3, r.count(TAP_SHADOW));
