@@ -17,7 +17,7 @@
 //
 // With -DSPIKECAMP_SOS_SHADOW=1 it counts, ticks and plays the countdown, then logs each 7-tap sequence (its time and the
 // gaps between taps) and sends nothing. Every build keeps a short record of sequences of 3 taps or more in flash and prints
-// it to the device log at boot, so a wear test can be read over USB afterwards.
+// it to the device log at boot and every minute on USB power, so a wear test can be read over USB afterwards.
 #pragma once
 
 #include "configuration.h"
@@ -83,8 +83,9 @@ class SpikeCampSosModule : public SinglePortModule, private concurrency::OSThrea
 
     // ---- the record in flash ----
     bool dumped = false;
+    uint32_t lastDumpMs = 0;
     void record(uint8_t result, const spikecamp::TapSequence &s);
-    void dumpRecords();
+    void dumpRecords(bool atBoot);
 };
 
 extern SpikeCampSosModule *spikeCampSosModule;

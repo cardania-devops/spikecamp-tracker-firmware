@@ -9,6 +9,7 @@
 #include "Led.h"
 #include "MeshService.h"
 #include "NodeDB.h"
+#include "PowerStatus.h"
 #include "RTC.h"
 #include "SPILock.h"
 #include "concurrency/LockGuard.h"
@@ -30,6 +31,7 @@
 using namespace spikecamp;
 
 extern ButtonThread *UserButtonThread;
+extern meshtastic::PowerStatus *powerStatus;
 
 SpikeCampSosModule *spikeCampSosModule;
 
@@ -456,10 +458,11 @@ void SpikeCampSosModule::record(uint8_t result, const TapSequence &s)
     logRecord("sequence", r);
 }
 
-void SpikeCampSosModule::dumpRecords()
+void SpikeCampSosModule::dumpRecords(bool atBoot)
 {
     loadFile();
-    saveFile(); // keeps the boot count
+    if (atBoot)
+        saveFile(); // keeps the boot count
     LOG_INFO("SCSOS record: boot=%u build=%s 7-tap: sent=%lu would-send=%lu cancelled=%lu; stopped after 3/4/5/6 taps: "
              "%lu/%lu/%lu/%lu; last %u kept:",
              (unsigned)bootIndex, SPIKECAMP_SOS_SHADOW ? "shadow" : "live", (unsigned long)file.sent,
@@ -482,7 +485,12 @@ int32_t SpikeCampSosModule::runOnce()
     uint32_t now = millis();
     if (!dumped) {
         dumped = true;
-        dumpRecords();
+        lastDumpMs = now;
+        dumpRecords(true);
+    } else if (powerStatus && powerStatus->getHasUSB() && now - lastDumpMs >= 60000) {
+        // On USB, print the record again every minute, so a wear test can be read with any serial terminal and no reboot.
+        lastDumpMs = now;
+        dumpRecords(false);
     }
 
     bool pressed = UserButtonThread && UserButtonThread->isHeld();

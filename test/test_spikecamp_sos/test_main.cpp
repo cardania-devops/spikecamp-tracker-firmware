@@ -8,6 +8,7 @@
 #include "modules/SpikeCampSosLogic.h"
 
 #include "TestUtil.h"
+#include <Arduino.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
@@ -438,8 +439,6 @@ void test_millis_wraparound(void)
 
 void setup()
 {
-    delay(10);
-    delay(2000);
     initializeTestEnvironment();
     UNITY_BEGIN();
     RUN_TEST(test_iso_seed_and_sos_id);
