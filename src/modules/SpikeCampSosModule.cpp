@@ -149,8 +149,11 @@ void joinMs(const uint16_t *v, uint8_t n, char *out, size_t cap)
 void logRecord(const char *prefix, const Record &r)
 {
     char press[48], gaps[48], when[25] = "unset";
-    joinMs(r.pressMs, r.taps > 7 ? 7 : r.taps, press, sizeof(press));
-    joinMs(r.gapMs, r.taps > 1 ? (r.taps - 1 > 6 ? 6 : r.taps - 1) : 0, gaps, sizeof(gaps));
+    uint16_t pressMs[7], gapMs[6]; // aligned copies: the record is packed
+    memcpy(pressMs, r.pressMs, sizeof(pressMs));
+    memcpy(gapMs, r.gapMs, sizeof(gapMs));
+    joinMs(pressMs, r.taps > 7 ? 7 : r.taps, press, sizeof(press));
+    joinMs(gapMs, r.taps > 1 ? (r.taps - 1 > 6 ? 6 : r.taps - 1) : 0, gaps, sizeof(gaps));
     if (r.t) {
         isoSeed(r.t, when);
         when[19] = 'Z'; // "YYYY-MM-DDTHH:MM:SSZ"
