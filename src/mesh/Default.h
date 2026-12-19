@@ -1,4 +1,5 @@
 #pragma once
+// Modified by SpikeCamp on 2026-12-19: exact intervals on small meshes (search "SpikeCamp"). See SPIKECAMP-CHANGES.md.
 #include <NodeDB.h>
 #include <cstdint>
 #include <meshUtils.h>
@@ -53,6 +54,13 @@ class Default
   private:
     static float congestionScalingCoefficient(int numOnlineNodes)
     {
+#if SPIKECAMP_EXACT_INTERVAL
+        // SpikeCamp, 2026-12-19: never send more often than the set interval. Stock speeds positions and telemetry up
+        // to 0.6x on meshes of 10 or fewer nodes (0.7x to 20, 0.8x to 30); a kit set to 30 s sent every 18-20 s. Big
+        // meshes still slow down as stock.
+        if (numOnlineNodes <= 40)
+            return 1.0;
+#endif
         // Increase frequency of broadcasts for small networks regardless of preset
         if (numOnlineNodes <= 10) {
             return 0.6;

@@ -1,0 +1,124 @@
+# SpikeCamp tracker firmware, based on Meshtastic(R).
+# New file, added 2026-12-19 by SpikeCamp. Upstream's own workflows are removed from this branch and disabled in this
+# repository, so only this one runs.
+#
+# It builds the two SpikeCamp T1000-E environments (variants/nrf52840/tracker-t1000-e-spikecamp/platformio.ini) and runs
+# the native (Portduino) tests, including test/test_spikecamp_sos.
+name: SpikeCamp tracker firmware
+
+on:
+  push:
+    branches: ["spikecamp/**"]
+    tags: ["v*-sc*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.env }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [tracker-t1000-e-spikecamp-shadow, tracker-t1000-e-spikecamp]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-nrf52-${{ hashFiles('platformio.ini', 'arch/nrf52/*.ini', 'variants/nrf52840/tracker-t1000-e/platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install -U platformio adafruit-nrfutil
+
+      - name: Build
+        run: bin/build-nrf52.sh ${{ matrix.env }}
+
+      - name: Version and checksums
+        id: version
+        run: |
+          echo "long=$(bin/buildinfo.py long)" >> "$GITHUB_OUTPUT"
+          cd release
+          sha256sum firmware-${{ matrix.env }}-*.uf2 firmware-${{ matrix.env }}-*-ota.zip | tee SHA256SUMS-${{ matrix.env }}.txt
+          {
+            echo "### ${{ matrix.env }} $(../bin/buildinfo.py long)"
+            echo '```'
+            cat SHA256SUMS-${{ matrix.env }}.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload UF2 and OTA zip
+        uses: actions/upload-artifact@v5
+        with:
+          name: ${{ matrix.env }}-${{ steps.version.outputs.long }}
+          if-no-files-found: error
+          path: |
+            release/firmware-${{ matrix.env }}-*.uf2
+            release/firmware-${{ matrix.env }}-*-ota.zip
+            release/SHA256SUMS-${{ matrix.env }}.txt
+
+  native-tests:
+    name: Native tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install native build libraries
+        run: |
+          sudo apt-get -y update
+          sudo apt-get install -y libbluetooth-dev libgpiod-dev libyaml-cpp-dev openssl libssl-dev libulfius-dev \
+            liborcania-dev libusb-1.0-0-dev libi2c-dev libuv1-dev
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-native-${{ hashFiles('platformio.ini', 'variants/native/portduino/platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install -U platformio
+
+      # As upstream's test workflow does: BUILD_EPOCH would rebuild everything between test suites.
+      - name: Disable BUILD_EPOCH
+        run: sed -i 's/-DBUILD_EPOCH=$UNIX_TIME/#-DBUILD_EPOCH=$UNIX_TIME/' platformio.ini
+
+      - name: Run the native tests
+        run: platformio test -e coverage -v --junit-output-path testreport.xml
+
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          try:
+              root = ET.parse("testreport.xml").getroot()
+          except Exception as e:
+              print(f"No test report: {e}"); raise SystemExit
+          print("| Suite | Tests | Failures | Errors | Skipped |\n|---|---|---|---|---|")
+          for s in root.iter("testsuite"):
+              print(f"| {s.get('name')} | {s.get('tests')} | {s.get('failures')} | {s.get('errors')} | {s.get('skipped')} |")
+          PY
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: native-test-report
+          path: testreport.xml

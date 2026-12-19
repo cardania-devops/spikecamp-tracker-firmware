@@ -1,3 +1,4 @@
+# Modified by SpikeCamp on 2026-12-19: fixed version suffix from version.properties. See SPIKECAMP-CHANGES.md.
 import configparser
 import subprocess
 import os
@@ -27,6 +28,10 @@ def readProps(prefsLoc):
             subprocess.check_output(["git", "diff", "HEAD"]).decode("utf-8").strip()
         )
         suffix = sha
+        # SpikeCamp, 2026-12-19: a fixed suffix from version.properties, e.g. 2.7.15.567b8ea-sc1, so the version names
+        # the upstream release it's based on and our build, not the commit it happens to be built from.
+        if version.get("suffix"):
+            suffix = version["suffix"]
         # if isDirty:
         #     # short for 'dirty', we want to keep our verstrings source for protobuf reasons
         #     suffix = sha + "-d"

@@ -1,3 +1,4 @@
+// Modified by SpikeCamp on 2026-12-19: wakes on time for an exact interval (search "SpikeCamp"). See SPIKECAMP-CHANGES.md.
 #if !MESHTASTIC_EXCLUDE_GPS
 #include "PositionModule.h"
 #include "Default.h"
@@ -454,6 +455,14 @@ int32_t PositionModule::runOnce()
         }
     }
 
+#if SPIKECAMP_EXACT_INTERVAL
+    // SpikeCamp, 2026-12-19: wake on time for the next position, so an interval that isn't a multiple of 5 s is kept too.
+    if (lastGpsSend != 0) {
+        uint32_t since = millis() - lastGpsSend;
+        if (since < intervalMs && intervalMs - since < 5000)
+            return intervalMs - since;
+    }
+#endif
     return RUNONCE_INTERVAL; // to save power only wake for our callback occasionally
 }
 

@@ -1,3 +1,4 @@
+// Modified by SpikeCamp on 2026-12-19: no-screen button wiring for the SpikeCamp SOS (search "SpikeCamp"). See SPIKECAMP-CHANGES.md.
 #include "configuration.h"
 #if !MESHTASTIC_EXCLUDE_GPS
 #include "GPS.h"
@@ -104,6 +105,9 @@ NRF52Bluetooth *nrf52Bluetooth = nullptr;
 
 #if HAS_BUTTON || defined(ARCH_PORTDUINO)
 #include "input/ButtonThread.h"
+#if SPIKECAMP_SOS // SpikeCamp, 2026-12-19
+#include "modules/SpikeCampSosModule.h"
+#endif
 
 #if defined(BUTTON_PIN_TOUCH)
 ButtonThread *TouchButtonThread = nullptr;
@@ -1111,16 +1115,29 @@ void setup()
         userConfigNoScreen.intRoutine = []() {
             UserButtonThread->userButton.tick();
             UserButtonThread->setIntervalFromNow(0);
+#if SPIKECAMP_SOS
+            if (spikeCampSosModule) // SpikeCamp, 2026-12-19: the 7-tap SOS reads the button too
+                spikeCampSosModule->wakeFromIsr();
+#endif
             runASAP = true;
             BaseType_t higherWake = 0;
             mainDelay.interruptFromISR(&higherWake);
         };
+#if SPIKECAMP_SOS
+        // SpikeCamp, 2026-12-19: the SOS module counts taps itself. No stock beep per press (it plays its own ticks),
+        // the double-press ping moves to the module (a sequence of exactly 2 taps), and the triple press no longer
+        // turns GPS off. The long hold to power off is unchanged.
+        userConfigNoScreen.singlePress = INPUT_BROKER_NONE;
+#else
         userConfigNoScreen.singlePress = INPUT_BROKER_USER_PRESS;
+#endif
         userConfigNoScreen.longPress = INPUT_BROKER_NONE;
         userConfigNoScreen.longPressTime = 500;
         userConfigNoScreen.longLongPress = INPUT_BROKER_SHUTDOWN;
+#if !SPIKECAMP_SOS
         userConfigNoScreen.doublePress = INPUT_BROKER_SEND_PING;
         userConfigNoScreen.triplePress = INPUT_BROKER_GPS_TOGGLE;
+#endif
         UserButtonThread->initButton(userConfigNoScreen);
     }
 #endif

@@ -1,3 +1,4 @@
+// Modified by SpikeCamp on 2026-12-19: registers SpikeCampSosModule (search "SpikeCamp"). See SPIKECAMP-CHANGES.md.
 #include "configuration.h"
 #if !MESHTASTIC_EXCLUDE_INPUTBROKER
 #include "buzz/BuzzerFeedbackThread.h"
@@ -106,6 +107,9 @@
 #if !MESHTASTIC_EXCLUDE_DROPZONE
 #include "modules/DropzoneModule.h"
 #endif
+#if SPIKECAMP_SOS // SpikeCamp, 2026-12-19
+#include "modules/SpikeCampSosModule.h"
+#endif
 
 /**
  * Create module instances here.  If you are adding a new module, you must 'new' it here (or somewhere else)
@@ -158,6 +162,9 @@ void setupModules()
 #endif
 #if !MESHTASTIC_EXCLUDE_DROPZONE
     dropzoneModule = new DropzoneModule();
+#endif
+#if SPIKECAMP_SOS // SpikeCamp, 2026-12-19: the 7-tap SOS (SpikeCampSosModule.h)
+    spikeCampSosModule = new SpikeCampSosModule();
 #endif
 #if !MESHTASTIC_EXCLUDE_GENERIC_THREAD_MODULE
     new GenericThreadModule();
